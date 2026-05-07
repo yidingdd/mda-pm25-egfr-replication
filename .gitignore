@@ -1,0 +1,36 @@
+# =============================================================================
+# .gitignore for the MDA replication package
+# =============================================================================
+# Goal: keep code + reference data tracked; ignore everything generated at
+# run time, especially anything that contains patient-level data.
+# =============================================================================
+
+# --- Patient-level data (NEVER commit) ---------------------------------------
+# The cohort RDS that MDA places at data/cohort_mda.rds (or wherever
+# config.yml points). Patient-identifying.
+data/cohort_mda.rds
+data/cohort_mda.*.rds
+# Defensive: any RDS named cohort_*.rds at the data root (generic pattern
+# any site might use). Will not match data/intermediate/*.rds (those are
+# ZIP-level public exposure data).
+data/cohort_*.rds
+
+# --- Run-time analysis output ------------------------------------------------
+# All scenario sub-dirs land here; populated by run.sh.
+output/
+
+# --- Run-time tarballs / logs ------------------------------------------------
+mda_outputs_*.tar.gz
+*.log
+Rplots.pdf
+
+# --- macOS / editor / shell junk --------------------------------------------
+.DS_Store
+.Rhistory
+.Rapp.history
+.Rproj.user/
+*.swp
+*~
+
+# --- Conda env scratch (just in case) ----------------------------------------
+.conda/

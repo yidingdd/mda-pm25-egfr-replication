@@ -1,0 +1,36 @@
+name: mda-pm25
+
+channels:
+  # miniforge3 uses conda-forge by default; no Anaconda licensing restrictions
+  - conda-forge
+
+dependencies:
+  # Core R runtime
+  - r-base>=4.3,<4.4
+
+  # YAML config + I/O + tidy data wrangling
+  - r-yaml
+  - r-dplyr
+  - r-readr
+  - r-purrr
+  - r-tibble
+  - r-rlang
+  - r-glue
+  - r-lubridate
+
+  # Plotting (3-panel component figure, subtype heatmaps, ERF curves)
+  - r-ggplot2
+  - r-corrplot
+  - r-cowplot
+  - r-gridgraphics
+  - r-patchwork
+
+  # Modeling
+  - r-mass               # stepwise model selection in 05-components.R
+  - r-susier             # SuSiE fine-mapping in 05-components.R
+  - r-gam                # GAM outcome model in 04-exposure_response.R
+  - r-data.table         # used by 04-exposure_response.R
+  - r-kernsmooth         # kernel-smoothed ERF in 04-exposure_response.R
+
+  # Note: pipeline/07-mediation.R ships in the package but is NOT invoked
+  # by run.sh — it requires r-mediation if you want to run it manually.

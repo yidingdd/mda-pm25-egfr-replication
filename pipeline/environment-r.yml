@@ -1,0 +1,48 @@
+name: pm25-r
+
+channels:
+  # miniforge3 uses conda-forge by default; no Anaconda licensing restrictions
+  - conda-forge
+
+dependencies:
+  # Core R runtime
+  - r-base>=4.3,<4.4
+
+  # Packages used directly in the analysis scripts
+  - r-yaml
+  - r-dplyr
+  - r-readr
+  - r-purrr
+  - r-tibble
+  - r-rlang
+  - r-tidyverse
+  - r-mass
+  - r-susieR
+  - r-ggplot2
+  - r-stringr
+  - r-readxl
+  - r-glue
+  - r-lubridate
+  - r-tidyr
+
+  # Component analysis plotting (03-component_analysis.R)
+  - r-corrplot
+  - r-cowplot
+  - r-gridgraphics
+  - r-patchwork
+
+  # Spatial data and ZIP code shapefiles (mapping)
+  - r-sf
+  - r-tigris
+
+  # Exposure-response analysis (04-exposure_response.R)
+  - r-gam
+  - r-data.table
+  - r-kernsmooth
+
+  # Mediation analysis (07-mediation.R, optional)
+  - r-mediation
+
+  # System utilities
+  - r-cli
+

@@ -1,0 +1,174 @@
+# =============================================================================
+# MDA cohort config — PM2.5 x EGFR replication
+# =============================================================================
+# Edit only the fields marked `# EDIT:` to match your cohort. The rest of
+# the schema and pipeline plumbing is fixed across cohorts.
+# =============================================================================
+
+# --- Shared covariate schema (DO NOT MODIFY) ---------------------------------
+covariate_schema:
+  variables:
+    egfr:        {type: numeric, description: "EGFR mutation positive (0/1)"}
+    egfr_l858r:  {type: numeric, description: "EGFR L858R subtype (0/1)"}
+    egfr_del19:  {type: numeric, description: "EGFR exon 19 deletion (0/1)"}
+    egfr_ins20:  {type: numeric, description: "EGFR exon 20 insertion (0/1)"}
+    egfr_other:  {type: numeric, description: "Other EGFR mutation (0/1)"}
+    kras:        {type: numeric, description: "KRAS mutation (0/1)"}
+    zip:         {type: character, description: "5-digit residential ZIP at sequencing"}
+    age:         {type: numeric,   description: "Age (at diagnosis or sequencing -- see notes)"}
+    sex:         {type: character, description: "FEMALE/MALE after mapping"}
+    ancestry:    {type: character, description: "EUR/EAS/SAS/AFR/AMR/AJ (genetic, optional)"}
+    race:        {type: character, description: "Self-reported race (free-text)"}
+    pc1:         {type: numeric}
+    pc2:         {type: numeric}
+    pc3:         {type: numeric}
+    pc4:         {type: numeric}
+    pc5:         {type: numeric}
+    smoking:     {type: logical,   description: "Ever smoker (TRUE/FALSE)"}
+    pack_years:  {type: numeric}
+    stage:       {type: numeric,   description: "1 = advanced (stage IV+), 0 = earlier"}
+    histology_luad: {type: numeric, description: "1 = adenocarcinoma, 0 = other NSCLC"}
+    mutational_burden: {type: numeric, description: "TMB (mutations/Mb)"}
+    avg_pct_poverty:   {type: numeric}
+    avg_med_income:    {type: numeric}
+    avg_pct_low_edu:   {type: numeric}
+
+  covariate_sets:
+    demographics: [age, sex, ancestry, race]
+    pc:           [pc1, pc2, pc3, pc4, pc5]
+    smoking:      [smoking]
+    ses:          [avg_pct_poverty, avg_med_income, avg_pct_low_edu]
+    tumor:        [stage, histology_luad]
+    mutational_burden: [mutational_burden]
+    kras:         [kras]
+
+# --- Cohort config -----------------------------------------------------------
+cohort:
+  id: "mda"
+  patient_id: "PATIENT_ID"            # EDIT: your unique-patient-ID column
+
+  paths:
+    # EDIT: absolute path to your curated MDA cohort RDS (one row per patient).
+    # Recommended: place it inside this package at data/cohort_mda.rds and
+    # leave the path as-is.
+    raw_data: "data/cohort_mda.rds"
+
+    # All other paths are relative to the package root (where run.sh lives).
+    # Do not modify.
+    output:           "output/primary"
+    exposure:         "data/zip_exposure_2000_2019.rds"
+    ses:              "data/00-ses2.rds"
+    component_panels: "data/intermediate"
+
+  # YEAR_DIAG handling. Keep passthrough if your raw RDS has a YEAR_DIAG
+  # integer column. Switch to method=formula if you only have age-at-test
+  # and age-at-diagnosis (see pipeline/config_template.yml for details).
+  year_diag:
+    method: passthrough
+    column: YEAR_DIAG
+
+  # Set TRUE if the corresponding data are present in your cohort.
+  # Required (per VARIABLE_SPEC.md): demographics, race, smoking, tumor,
+  # mutational_burden, kras. Leave those TRUE.
+  # Optional: ancestry (genetic), pc (germline PCs), isHouston.
+  covariate_availability:
+    demographics: true
+    ancestry: false                   # set TRUE only if you have a genetic-ancestry call
+    race: true
+    pc: false                         # set TRUE only if you have PC1-PC5 from imputed germline
+    smoking: true
+    tumor: true
+    ses: true                         # auto-joined from data/00-ses2.rds; no MDA column needed
+    mutational_burden: true
+    kras: true
+    isHouston: false                  # primary model: geographic flag derived but NOT in covars
+
+  # MDA technical / batch adjustments. Primary model has NO temporal-trend
+  # adjustment by default (YEAR_DIAG-adjusted is run as a sensitivity from
+  # config_sensitivity_year_diag_adj.yml). Add panel_version below if you
+  # have multiple sequencing assays.
+  technical_variables: []
+    # - panel_version
+
+  # Geographic flags derived from ZIP prefix range. Each becomes a
+  # logical column in harmonized.rds. Reference for MSAs:
+  #   bay_area: 940-951 (UCSF)
+  #   isNYNJ:   100-104, 070-079 (MSKCC; multiple ranges not yet supported)
+  #   isHouston: 770-775 (Houston-The Woodlands-Sugar Land MSA)
+  geo_flags:
+    - {name: isHouston, zip_prefix_range: [770, 775]}
+
+  components:
+    all:   [br, ca, cu, ec, fe, k, nh4, ni, no3, oc, pb, si, so4, v, z]
+    major: [ec, oc, nh4, no3, so4]
+
+  # All exposure windows are anchored on YEAR_DIAG (year of diagnosis) —
+  # the canonical pre-diagnosis exposure framing. If you can additionally
+  # supply YEAR_TEST (year of sequencing), uncomment the yt_* entries
+  # below to enable parallel sensitivity analyses on test-year anchoring.
+  exposure_windows:
+    - {name: all_years, anchor: none}
+    - {name: yd_0_2,  anchor: YEAR_DIAG, window_start: 0, window_end: 2}
+    - {name: yd_2_5,  anchor: YEAR_DIAG, window_start: 2, window_end: 5}
+    - {name: yd_0_5,  anchor: YEAR_DIAG, window_start: 0, window_end: 5}
+    - {name: yd_5_10, anchor: YEAR_DIAG, window_start: 5, window_end: 10}
+    - {name: yd_0_10, anchor: YEAR_DIAG, window_start: 0, window_end: 10}
+    # - {name: yt_0_2,  anchor: YEAR_TEST, window_start: 0, window_end: 2}
+    # - {name: yt_2_5,  anchor: YEAR_TEST, window_start: 2, window_end: 5}
+    # - {name: yt_0_5,  anchor: YEAR_TEST, window_start: 0, window_end: 5}
+    # - {name: yt_5_10, anchor: YEAR_TEST, window_start: 5, window_end: 10}
+    # - {name: yt_0_10, anchor: YEAR_TEST, window_start: 0, window_end: 10}
+
+  # Map MDA's raw column names to the standardized vocabulary above.
+  variables:
+    age:
+      column: "AGE_AT_SEQ"
+      type: numeric
+    sex:
+      column: "SEX"
+      map:
+        Female: FEMALE
+        Male:   MALE
+        F:      FEMALE
+        M:      MALE
+    race:
+      column: "RACE"
+    smoking:
+      column: "EVER_SMOKER"           # logical TRUE = ever smoker
+    pack_years:
+      column: ""                      # leave blank if unavailable
+    stage:
+      column: "STAGE_BIN"             # 0/1 (1 = stage IV+)
+      type: numeric
+    histology_luad:
+      column: "LUAD"                  # 0/1 (1 = adenocarcinoma)
+      type: numeric
+    zip:
+      column: "ZIP"                   # 5-digit residential ZIP at sequencing
+    egfr:
+      column: "EGFR"                  # 0/1 ever-positive EGFR driver mutation
+    egfr_l858r:
+      column: "EGFR_L858R"
+    egfr_del19:
+      column: "EGFR_DEL19"
+    egfr_ins20:
+      column: "EGFR_INS20"
+    egfr_other:
+      column: "EGFR_OTHER"
+    mutational_burden:
+      column: "TMB"
+      type: numeric
+    YEAR_DIAG:
+      column: "YEAR_DIAG"
+      type: numeric
+    YEAR_TEST:
+      column: ""                      # leave blank if not available; uncomment yt_* windows above if you have it
+    kras:
+      column: "KRAS"                  # 0/1 ever-positive across samples
+    # Optional:
+    # ancestry: {column: "ANCESTRY"}
+    # pc1: {column: "PC1"}
+    # pc2: {column: "PC2"}
+    # pc3: {column: "PC3"}
+    # pc4: {column: "PC4"}
+    # pc5: {column: "PC5"}

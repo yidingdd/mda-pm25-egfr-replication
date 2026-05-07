@@ -1,0 +1,213 @@
+# =============================================================================
+# Config template for PM2.5-EGFR replication pipeline
+# =============================================================================
+# Copy this file, fill in the paths and variable mappings for your cohort,
+# then run:  bash pipeline/run.sh <your_config.yml> [ancestry=EUR] [...]
+# =============================================================================
+
+# --- Shared covariate schema (DO NOT MODIFY unless adding new variables) -----
+covariate_schema:
+  variables:
+    egfr:
+      description: "EGFR mutation positive (0/1)"
+      type: numeric
+    egfr_l858r:
+      description: "EGFR L858R subtype (0/1)"
+      type: numeric
+    egfr_del19:
+      description: "EGFR exon 19 deletion (0/1)"
+      type: numeric
+    egfr_ins20:
+      description: "EGFR exon 20 insertion (0/1)"
+      type: numeric
+    egfr_other:
+      description: "Other EGFR mutation (0/1)"
+      type: numeric
+    kras:
+      description: "KRAS mutation (0/1)"
+      type: numeric
+    zip:
+      description: "5-digit ZIP code for exposure/SES linkage"
+      type: character
+    age:
+      description: "Age at diagnosis or testing"
+      type: numeric
+    sex:
+      description: "Sex (FEMALE/MALE after mapping)"
+      type: character
+    ancestry:
+      description: "Genetic ancestry (EUR, EAS, SAS, AFR, AMR, etc.)"
+      type: character
+    race:
+      description: "Self-reported race (optional)"
+      type: character
+    pc1:
+      type: numeric
+    pc2:
+      type: numeric
+    pc3:
+      type: numeric
+    pc4:
+      type: numeric
+    pc5:
+      type: numeric
+    smoking:
+      description: "Ever smoker (TRUE/FALSE)"
+      type: logical
+    pack_years:
+      description: "Pack-years (optional, numeric)"
+      type: numeric
+    stage:
+      description: "Advanced stage: 1 = stage IV+, 0 = earlier"
+      type: numeric
+    histology_luad:
+      description: "Adenocarcinoma (1) vs other (0)"
+      type: numeric
+    mutational_burden:
+      description: "Tumor mutational burden (numeric)"
+      type: numeric
+    avg_pct_poverty:
+      type: numeric
+    avg_med_income:
+      type: numeric
+    avg_pct_low_edu:
+      type: numeric
+
+  covariate_sets:
+    demographics: [age, sex, ancestry, race]
+    pc: [pc1, pc2, pc3, pc4, pc5]
+    smoking: [smoking]
+    ses: [avg_pct_poverty, avg_med_income, avg_pct_low_edu]
+    tumor: [stage, histology_luad]
+    mutational_burden: [mutational_burden]
+    kras: [kras]
+
+# --- YOUR COHORT CONFIG (modify everything below) ----------------------------
+cohort:
+  id: "my_cohort"                    # Short cohort identifier (used in output filenames)
+  patient_id: "PATIENT_ID"           # Column name for unique patient ID in raw data
+
+  paths:
+    raw_data: "/path/to/your/cohort_data.rds"         # RDS file with patient-level data
+    output: "output"                                    # Output directory (relative or absolute)
+    exposure: "/path/to/zip_exposure_2000_2019.rds"    # ZIP x year PM2.5 + components
+    ses: "/path/to/ses_data.rds"                        # ZIP-level SES variables
+    scripts: "/path/to/reanalysis/scripts"              # Path to scripts/ directory
+
+  # Year of diagnosis (required for temporal window analysis).
+  # Method "formula": derives year_dx = year_test - (age_test - age_dx)
+  # Method "careg": reads cancer registry with DIAGNOSIS_DT column
+  year_diag:
+    method: formula
+    year_test_col: "YEAR_OF_TEST"       # Column with year of sequencing/test
+    age_at_test_col: "AGE_AT_TEST"      # Column with age at test
+    age_at_dx_col: "AGE_AT_DX"          # Column with age at diagnosis
+
+  # Which covariate sets are available in your data.
+  # Set to true/false. For ancestry, provide the list of labels if available.
+  covariate_availability:
+    demographics: true
+    ancestry: false                     # Set to labels list if available, e.g.:
+    # ancestry:
+    #   labels: ["EUR", "EAS", "SAS", "AFR"]
+    race: false
+    pc: false                           # Set true if PC1-PC5 available
+    smoking: true
+    ses: true
+    tumor: true
+    mutational_burden: true
+    kras: false                         # Set true if KRAS status available
+
+  # Technical variables added to baseline covariate set (cohort-specific).
+  # Examples: sequencing panel version, batch, lab, sample type.
+  technical_variables:
+    - YEAR_OF_TEST
+    # - panel_version
+    # - sample_type
+
+  # PM2.5 speciation components available in exposure data.
+  components:
+    all: [br, ca, cu, ec, fe, k, nh4, ni, no3, oc, pb, si, so4, v, z]
+    major: [ec, oc, nh4, no3, so4]
+
+  # -----------------------------------------------------------------------
+  # Exposure windows
+  # -----------------------------------------------------------------------
+  # The pipeline runs each analysis once per window.
+  #
+  # Mechanics
+  # ---------
+  # For every patient we compute PM2.5 averaged over
+  #   [anchor_year - window_end, anchor_year - window_start]
+  # where anchor_year comes from the column named by `anchor`.
+  #
+  # Censoring rule (enforced in pipeline/R/windowed_exposure.R):
+  #   - If the patient's full window falls outside the years covered by the
+  #     exposure panel (2000-2019 by default), the window value is NA and
+  #     the patient is dropped from that window's analysis.
+  #   - If the window is fully inside coverage but specific ZIP x year
+  #     cells are NA, we average the non-missing cells (tolerated).
+  #
+  # all_years is always available (the ZIP-level 2000-2019 mean attached
+  # via paths.exposure).  Anchored windows require the anchor column to
+  # be present in the harmonized data.
+  exposure_windows:
+    - {name: all_years, anchor: none}
+    # YEAR_TEST-anchored (always available if YEAR_TEST is in your data)
+    - {name: yt_0_2,  anchor: YEAR_TEST, window_start: 0, window_end: 2}
+    - {name: yt_2_5,  anchor: YEAR_TEST, window_start: 2, window_end: 5}
+    - {name: yt_5_10, anchor: YEAR_TEST, window_start: 5, window_end: 10}
+    - {name: yt_0_10, anchor: YEAR_TEST, window_start: 0, window_end: 10}
+    # YEAR_DIAG-anchored (omit if cohort.year_diag is not configured)
+    - {name: yd_0_2,  anchor: YEAR_DIAG, window_start: 0, window_end: 2}
+    - {name: yd_2_5,  anchor: YEAR_DIAG, window_start: 2, window_end: 5}
+    - {name: yd_5_10, anchor: YEAR_DIAG, window_start: 5, window_end: 10}
+    - {name: yd_0_10, anchor: YEAR_DIAG, window_start: 0, window_end: 10}
+
+  # Variable mappings: map your raw column names to standard names.
+  # Each entry: standard_name: { column: "RAW_COLUMN_NAME" }
+  # Optional "map" block remaps raw values to standard values.
+  variables:
+    age:
+      column: "YOUR_AGE_COLUMN"
+    sex:
+      column: "YOUR_SEX_COLUMN"
+      map:                              # Map raw values to FEMALE/MALE
+        Female: "FEMALE"
+        Male: "MALE"
+        F: "FEMALE"
+        M: "MALE"
+    smoking:
+      column: "YOUR_SMOKING_COLUMN"     # Should be logical (TRUE = ever smoker)
+    stage:
+      column: "YOUR_STAGE_COLUMN"       # Should be 0/1 (1 = advanced)
+    histology_luad:
+      column: "YOUR_HISTOLOGY_COLUMN"   # Should be 0/1 (1 = adenocarcinoma)
+    zip:
+      column: "YOUR_ZIP_COLUMN"         # 5-digit ZIP code
+    egfr:
+      column: "YOUR_EGFR_COLUMN"        # 0/1
+    egfr_l858r:
+      column: "YOUR_EGFR_L858R_COLUMN"  # 0/1 (set to same as egfr if not available)
+    egfr_del19:
+      column: "YOUR_EGFR_DEL19_COLUMN"
+    egfr_ins20:
+      column: "YOUR_EGFR_INS20_COLUMN"
+    egfr_other:
+      column: "YOUR_EGFR_OTHER_COLUMN"
+    mutational_burden:
+      column: "YOUR_TMB_COLUMN"
+    # kras:
+    #   column: "YOUR_KRAS_COLUMN"
+    # ancestry:
+    #   column: "YOUR_ANCESTRY_COLUMN"
+    # pc1:
+    #   column: "PC1"
+    # pc2:
+    #   column: "PC2"
+    # pc3:
+    #   column: "PC3"
+    # pc4:
+    #   column: "PC4"
+    # pc5:
+    #   column: "PC5"
