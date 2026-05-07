@@ -66,12 +66,24 @@ strip_glm_to_summary <- function(fit) {
 
 summary_logistic_effect <- function(model, param, digits = 4L) {
   sm <- summary(model)
-  if (!param %in% rownames(sm$coefficients))
-    stop(sprintf("Parameter '%s' not found in model.", param))
+  n  <- stats::nobs(model)
+  # If the requested parameter isn't in the coefficient table, the
+  # exposure was rank-deficient in this subset (e.g. constant
+  # pm25_cat9 because every patient's ZIP has all-years mean PM2.5 > 9
+  # — the case for any Houston-only stratification given the Yaguang
+  # exposure panel). Return an NA row instead of stopping, so the GLM
+  # grid completes and the meta side can detect the missing cell.
+  if (!param %in% rownames(sm$coefficients)) {
+    return(tibble(
+      param = param, n = n,
+      beta = NA_real_, OR = NA_real_,
+      se = NA_real_, pval = NA_real_,
+      OR_CI_lower = NA_real_, OR_CI_upper = NA_real_
+    ))
+  }
   beta <- sm$coefficients[param, "Estimate"]
   se   <- sm$coefficients[param, "Std. Error"]
   pval <- sm$coefficients[param, "Pr(>|z|)"]
-  n    <- stats::nobs(model)
   ci   <- tryCatch(
     suppressMessages(stats::confint.default(model, level = 0.95)[param, ]),
     error = function(e) c(NA_real_, NA_real_)

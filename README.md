@@ -5,34 +5,70 @@ PM2.5 → *EGFR*-mutation association on the MD Anderson NSCLC cohort.
 
 ## Quick start
 
-> **Tip:** if a live Zoom walk-through is planned, complete steps 1–2
-> *before* the call. Initial clone + conda env build can take 5–15 min
-> on a slow institutional network; you don't want to spend the meeting
-> downloading.
+### Step 1 — Clone the repo (~104 MB, one-time)
 
 ```bash
-# 1. Clone the repo (~104 MB; pre-Zoom)
-git clone <repo_url>
+git clone <repo_url> mda_package
 cd mda_package
+```
 
-# 2. Set up the R environment (one-time; ~10 min on first install)
+### Step 2 — Set up the R environment (~10 min on first install)
+
+Requires Anaconda or [Miniforge3](https://github.com/conda-forge/miniforge).
+
+```bash
 conda env create -f environment.yml
 conda activate mda-pm25
+```
 
-# 3. Place your curated cohort RDS at data/cohort_mda.rds
-#    (or anywhere — point cohort.paths.raw_data in config.yml at it).
-#    See VARIABLE_SPEC.md for the expected columns.
+### Step 3 — Curate your patient-level cohort RDS
 
-# 4. Run the full pipeline + package outputs
+Build a single patient-level `.rds` file (one row per patient) and
+place it at `data/cohort_mda.rds`. The full column spec is in
+**`VARIABLE_SPEC.md`**.
+
+### Step 4 — Edit `config.yml` to match your data
+
+Open `config.yml` and update:
+
+- `cohort.paths.raw_data` — leave as `data/cohort_mda.rds` if you
+  followed Step 3; otherwise point at your file.
+- `cohort.variables` — map each standardized name to your raw column
+  name. Defaults assume the column names in `VARIABLE_SPEC.md`
+  (`AGE_AT_DIAG`, `EVER_SMOKER`, `STAGE_BIN`, `LUAD`, etc.). Edit any
+  whose names differ in your RDS.
+- `cohort.covariate_availability` — flip flags TRUE/FALSE depending
+  on which optional fields you can supply (`ancestry`, `pc1`-`pc5`).
+- `cohort.geo_flags.zip_prefix_range` — verify `[770, 775]` covers
+  the Houston metro ZIPs you care about; adjust if needed.
+
+You can sanity-check the config by running just the harmonization
+step:
+
+```bash
+Rscript pipeline/00-harmonize.R config.yml
+```
+
+If the message ends with "Harmonized data saved" and a sensible
+patient count, the column mappings are correct.
+
+### Step 5 — Run the pipeline
+
+```bash
 ./run.sh
 ```
 
-That produces `mda_outputs_<YYYYMMDD>.tar.gz` in this directory.
-**Send that tarball back to the authors. Do not include the raw cohort RDS.**
+Wall-clock ~30–60 min on a 4-CPU node, depending on cohort size. The
+script prints progress and runs 6 analysis scenarios (primary +
+5 sensitivities — see "What `./run.sh` produces" below).
 
-The repo's `.gitignore` already excludes `data/cohort_mda.rds` and the
-`output/` directory, so accidental `git add .` will not leak patient
-data — but please double-check with `git status` before any push.
+### Step 6 — Send results back
+
+`./run.sh` produces `mda_outputs_<YYYYMMDD>.tar.gz`. Send it to the
+authors. The tarball auto-excludes `harmonized.rds` and the raw cohort
+RDS; all saved model objects are aggregate-only (no patient-level
+slots).
+
 
 ## What's in this package
 
@@ -47,19 +83,6 @@ data — but please double-check with `git status` before any push.
     ├── 00-ses2.rds                  # ZIP-level SES (poverty, income, education)
     └── intermediate/                # 15 per-component ZIP × year sidecars
 ```
-
-## What MDA needs to provide
-
-A patient-level RDS placed at `data/cohort_mda.rds` (or anywhere — adjust
-`cohort.paths.raw_data` in `config.yml`). The expected variables and the
-6-step cohort filter are documented in **`VARIABLE_SPEC.md`** in this
-directory. At minimum the RDS must have:
-
-- `PATIENT_ID`, `EGFR`, `EGFR_L858R`/`DEL19`/`INS20`/`OTHER`, `KRAS`
-- `AGE_AT_SEQ`, `SEX`, `RACE`, `ETHNICITY`, `EVER_SMOKER`
-- `STAGE_BIN`, `LUAD`, `ZIP`, `TMB`
-- `YEAR_TEST`, `YEAR_DIAG`
-
 ## What `./run.sh` produces
 
 Six parallel analyses, each writing to its own subdirectory under `output/`. All six share the same `config.yml` (the only file you edit). Sensitivity scenarios are derived at runtime by patching specific fields.
@@ -73,33 +96,26 @@ Six parallel analyses, each writing to its own subdirectory under `output/`. All
 | 5 | `output/stratified_nonhouston/`         | restricted to non-Houston |
 | 6 | `output/consistent_n_yd_0_10/`          | restricted to patients with valid yd_0_10 window (consistent N across windows) |
 
-Each subdir has the full pipeline output (one set per scenario). All six share the same config file.
 
-Inside each output directory:
 
-- `harmonized.rds` — patient-level harmonized table (**not** in the tarball)
-- `cohort_zip_counts.csv` — ZIP × n (excluded from tarball)
-- `01-table1_*.tsv/.rds` — Table 1 stratified by PM2.5 > 9 µg/m³
-- `02-egfr_glm_*.tsv/.rds` — primary association (4 exposures × 5 covariate layers × 3 strata × 11 windows ≈ 660 rows)
-- `03-subtype_*.tsv/.rds/.jpg` — *EGFR* subtype × stratum heatmap
-- `04-egfr_erf_*.tsv/.rds/.jpg` — doubly-robust exposure-response curve
-- `05-component_*.tsv/.rds/.jpg` — component marginal ORs + SuSiE PIPs
-- `06-delta_*.tsv/.rds` — within-ZIP temporal vs geographic decomposition
+Files per scenario directory (TSV + RDS + JPG):
+
+- `01-table1_*` — Table 1
+- `02-egfr_glm_*` — primary association GLM grid
+- `03-subtype_*` — *EGFR* subtype × stratum heatmap
+- `04-egfr_erf_*` — doubly-robust exposure-response curve
+- `05-component_*` — 15-component marginal ORs + SuSiE PIPs
+- `06-delta_*` — within-ZIP temporal vs geographic decomposition
+- `cohort_zip_counts.csv` — ZIP × patient-count (used for the manuscript Figure 1 map)
 - `manifest.tsv` — one row per analysis cell
-- `run_<DATE>.log` — full stdout
+- `harmonized.rds` — patient-level (excluded from tarball)
 
-The packaged tarball excludes `harmonized.rds`, `cohort_zip_counts.csv`,
-and the cohort RDS itself. All saved model objects are aggregate-only
-(coefficients, formula, deviance, AIC, dfs); patient-level slots are
-stripped before write.
 
-## Wall-clock estimate
+## Failure modes to watch in `output/run_<N>_<scenario>_<DATE>.log`
 
-~30–60 minutes on a 4-CPU node, depending on cohort size. SuSiE
-fine-mapping (15-component × 3 strata × 11 windows = 33 fits) is the
-slowest step. Re-running is idempotent — safe to interrupt and resume.
-
-## Failure modes to watch in `run_<DATE>.log`
+One log per scenario (e.g. `run_1_primary_20260507.log`,
+`run_3_houston_adj_20260507.log`). `run.sh` also prints a per-scenario
+exit-code summary at the end.
 
 - **Strict-mode harmonize errors** — the pipeline refuses to run windowed
   analyses without component sidecars. If you see "no component panel
@@ -109,7 +125,4 @@ slowest step. Re-running is idempotent — safe to interrupt and resume.
   `VARIABLE_SPEC.md` and your `config.yml` mappings.
 - **Sparse cell warnings** (e.g. "skip egfr_ins20 (n_cases=2)") — normal
   for small subtype × stratum cells.
-
-If the run halts early, fix the issue and re-run; idempotent re-runs
-overwrite the same date-stamped files.
 

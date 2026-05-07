@@ -15,7 +15,7 @@ covariate_schema:
     egfr_other:  {type: numeric, description: "Other EGFR mutation (0/1)"}
     kras:        {type: numeric, description: "KRAS mutation (0/1)"}
     zip:         {type: character, description: "5-digit residential ZIP at sequencing"}
-    age:         {type: numeric,   description: "Age (at diagnosis or sequencing -- see notes)"}
+    age:         {type: numeric,   description: "Age (years) at first NSCLC diagnosis"}
     sex:         {type: character, description: "FEMALE/MALE after mapping"}
     ancestry:    {type: character, description: "EUR/EAS/SAS/AFR/AMR/AJ (genetic, optional)"}
     race:        {type: character, description: "Self-reported race (free-text)"}
@@ -62,7 +62,7 @@ cohort:
 
   # YEAR_DIAG handling. Keep passthrough if your raw RDS has a YEAR_DIAG
   # integer column. Switch to method=formula if you only have age-at-test
-  # and age-at-diagnosis (see pipeline/config_template.yml for details).
+  # and age-at-diagnosis.
   year_diag:
     method: passthrough
     column: YEAR_DIAG
@@ -84,9 +84,10 @@ cohort:
     isHouston: false                  # primary model: geographic flag derived but NOT in covars
 
   # MDA technical / batch adjustments. Primary model has NO temporal-trend
-  # adjustment by default (YEAR_DIAG-adjusted is run as a sensitivity from
-  # config_sensitivity_year_diag_adj.yml). Add panel_version below if you
-  # have multiple sequencing assays.
+  # adjustment by default; the YEAR_DIAG-adjusted sensitivity is generated
+  # at runtime by run.sh (gen_config patches technical_variables in-memory,
+  # no separate YAML on disk). Add panel_version below if you have multiple
+  # sequencing assays.
   technical_variables: []
     # - panel_version
 
@@ -122,7 +123,7 @@ cohort:
   # Map MDA's raw column names to the standardized vocabulary above.
   variables:
     age:
-      column: "AGE_AT_SEQ"
+      column: "AGE_AT_DIAG"           # age at first NSCLC diagnosis (years)
       type: numeric
     sex:
       column: "SEX"

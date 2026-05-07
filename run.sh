@@ -84,16 +84,20 @@ gen_config () {
 }
 
 # --- Scenario runner with exit-code capture ---------------------------------
-declare -A SCENARIO_RC
+# Parallel indexed arrays for label/rc tracking. Avoids associative-array
+# pitfalls (bash sometimes mis-parses "4_houston" as arithmetic).
+SCENARIO_LABELS=()
+SCENARIO_CODES=()
 run_scenario () {
   local label="$1"; local cfg="$2"; shift 2; local extra_args="$*"
   echo ""
   echo "── $label ──"
   set +e
-  bash "$PIPE/_run_internal.sh" "$cfg" $extra_args 2>&1 | tee "output/run_${label// /_}_${DATE}.log"
+  bash "$PIPE/_run_internal.sh" "$cfg" $extra_args 2>&1 | tee "output/run_${label}_${DATE}.log"
   local rc=${PIPESTATUS[0]}
   set -uo pipefail
-  SCENARIO_RC["$label"]=$rc
+  SCENARIO_LABELS+=("$label")
+  SCENARIO_CODES+=("$rc")
   if [ "$rc" -ne 0 ]; then
     echo "WARNING: $label exited with code $rc — continuing to next scenario."
   fi
@@ -125,8 +129,10 @@ run_scenario "6_consistent_n" "$TMP_DIR/c6_consistent_n.yml" has_yd_0_10=TRUE
 # --- Per-scenario exit-code summary -----------------------------------------
 echo ""
 echo "── Scenario summary ──"
-for label in "1_primary" "2_year_diag_adj" "3_houston_adj" "4_houston" "5_nonhouston" "6_consistent_n"; do
-  rc="${SCENARIO_RC[$label]:-?}"
+n_scenarios=${#SCENARIO_LABELS[@]}
+for ((i=0; i<n_scenarios; i++)); do
+  label="${SCENARIO_LABELS[$i]}"
+  rc="${SCENARIO_CODES[$i]}"
   if [ "$rc" = "0" ]; then echo "  $label: OK"
   else echo "  $label: FAILED (exit $rc) — see output/run_${label}_${DATE}.log"
   fi
