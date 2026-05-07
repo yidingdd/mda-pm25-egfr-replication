@@ -8,7 +8,7 @@ PM2.5 → *EGFR*-mutation association on the MD Anderson NSCLC cohort.
 ### Step 1 — Clone the repo (~104 MB, one-time)
 
 ```bash
-git clone <repo_url> mda_package
+git clone https://github.com/yidingdd/mda-pm25-egfr-replication.git mda_package
 cd mda_package
 ```
 
@@ -36,11 +36,18 @@ Open `config.yml` and update:
 - `cohort.variables` — map each standardized name to your raw column
   name. Defaults assume the column names in `VARIABLE_SPEC.md`
   (`AGE_AT_DIAG`, `EVER_SMOKER`, `STAGE_BIN`, `LUAD`, etc.). Edit any
-  whose names differ in your RDS.
+  whose names differ in your RDS. For example, if your age column is
+  named `age_at_first_dx` instead of `AGE_AT_DIAG`:
+
+  ```yaml
+  variables:
+    age:
+      column: "age_at_first_dx"
+      type: numeric
+  ```
+
 - `cohort.covariate_availability` — flip flags TRUE/FALSE depending
   on which optional fields you can supply (`ancestry`, `pc1`-`pc5`).
-- `cohort.geo_flags.zip_prefix_range` — verify `[770, 775]` covers
-  the Houston metro ZIPs you care about; adjust if needed.
 
 You can sanity-check the config by running just the harmonization
 step:
