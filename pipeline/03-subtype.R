@@ -42,8 +42,10 @@ exposure_display_label <- function(var_name) {
 }
 
 SUBTYPE_LABELS <- c(
-  egfr = "EGFR", egfr_l858r = "L858R",
-  egfr_del19 = "del19", egfr_ins20 = "ins20", egfr_other = "other"
+  egfr = "EGFR", egfr_canonical = "canonical", egfr_atypical = "atypical",
+  egfr_canonical_atypical = "canon+atyp", egfr_l858r = "L858R",
+  egfr_del19 = "del19", egfr_ins20 = "ins20",
+  egfr_other_excl_atypical = "other (excl atyp)"
 )
 
 plot_subtype_heatmap <- function(results, title = "") {
@@ -109,6 +111,31 @@ run_egfr_subtype <- function(config_path,
   subset_vars <- names(subset_criteria)
   data <- apply_subset_criteria(data, subset_criteria)
 
+  # Canonical EGFR subtype: carriers of any recurrent activating alteration
+  # (L858R, exon-19 deletion, or exon-20 insertion). Analysed as an additional
+  # subtype row alongside the individual subtypes. Controls remain EGFR-negative
+  # (egfr == 0); EGFR-positive patients whose only alteration is "other" (or whose
+  # subtype is undetermined) are excluded from this row, exactly as for the
+  # individual-subtype rows. Derived with %in% 1 so NA subtype flags never count
+  # as canonical and the column carries no NA (does not alter the complete-case N).
+  if (all(c("egfr_l858r", "egfr_del19", "egfr_ins20") %in% names(data))) {
+    data$egfr_canonical <- as.integer(
+      data$egfr_l858r %in% 1 | data$egfr_del19 %in% 1 | data$egfr_ins20 %in% 1
+    )
+  }
+
+  # --- Atypical EGFR sensitivity subtypes ------------------------------------
+  # egfr_atypical is precomputed in the augmented harmonized (NA -> 0). Derive
+  # the canonical-or-atypical union and an "other excluding atypical" category.
+  if (!"egfr_atypical" %in% names(data)) data$egfr_atypical <- 0L
+  data$egfr_atypical <- as.integer(data$egfr_atypical %in% 1)
+  data$egfr_canonical_atypical <- as.integer(
+    data$egfr_canonical == 1 | data$egfr_atypical %in% 1
+  )
+  data$egfr_other_excl_atypical <- as.integer(
+    data$egfr_other %in% 1 & !(data$egfr_atypical %in% 1)
+  )
+
   covar_sets <- build_covar_sets(cohort_cfg, schema,
                                  exclude_vars = subset_vars,
                                  secondary_mut_var = "kras")
@@ -117,7 +144,8 @@ run_egfr_subtype <- function(config_path,
   covars <- covar_sets[[covar_set_name]]
   message("window=", window, "  covar_set=", covar_set_name, "  exposure=", exposure_var)
 
-  subtypes <- c("egfr", "egfr_l858r", "egfr_del19", "egfr_ins20", "egfr_other")
+  subtypes <- c("egfr", "egfr_canonical", "egfr_atypical", "egfr_canonical_atypical",
+                "egfr_l858r", "egfr_del19", "egfr_ins20", "egfr_other_excl_atypical")
   subtypes <- intersect(subtypes, names(data))
 
   if ("smoking" %in% names(subset_criteria)) {

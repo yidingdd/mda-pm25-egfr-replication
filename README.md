@@ -65,9 +65,9 @@ patient count, the column mappings are correct.
 ./run.sh
 ```
 
-Wall-clock ~30–60 min on a 4-CPU node, depending on cohort size. The
-script prints progress and runs 6 analysis scenarios (primary +
-5 sensitivities — see "What `./run.sh` produces" below).
+Wall-clock ~45–90 min on a 4-CPU node, depending on cohort size. The
+script prints progress and runs 9 analysis scenarios (primary +
+8 sensitivities — see "What `./run.sh` produces" below).
 
 ### Step 6 — Send results back
 
@@ -92,7 +92,7 @@ slots).
 ```
 ## What `./run.sh` produces
 
-Six parallel analyses, each writing to its own subdirectory under `output/`. All six share the same `config.yml` (the only file you edit). Sensitivity scenarios are derived at runtime by patching specific fields.
+Nine analyses, each writing to its own subdirectory under `output/`. All nine share the same `config.yml` (the only file you edit). Sensitivity scenarios are derived at runtime by patching specific fields.
 
 | # | Subdir | What's different from primary |
 |---|---|---|
@@ -102,6 +102,9 @@ Six parallel analyses, each writing to its own subdirectory under `output/`. All
 | 4 | `output/stratified_houston/`            | restricted to Houston metro (ZIP 770–775) |
 | 5 | `output/stratified_nonhouston/`         | restricted to non-Houston |
 | 6 | `output/consistent_n_yd_0_10/`          | restricted to patients with valid yd_0_10 window (consistent N across windows) |
+| 7 | `output/stratified_texas/`              | restricted to Texas (ZIP 750–799) |
+| 8 | `output/stratified_nontexas/`           | restricted to non-Texas |
+| 9 | `output/stratified_no_flagship/`        | EXCLUDING patients within 10 miles of the MD Anderson flagship (TMC, ZIP 77030) — the immediate-catchment / relocate-for-treatment patients |
 
 
 
@@ -109,11 +112,16 @@ Files per scenario directory (TSV + RDS + JPG):
 
 - `01-table1_*` — Table 1
 - `02-egfr_glm_*` — primary association GLM grid
-- `03-subtype_*` — *EGFR* subtype × stratum heatmap
+- `03-subtype_*` — *EGFR* subtype × stratum heatmap. Subtype rows: `egfr`,
+  `egfr_canonical` (L858R∨del19∨ins20), `egfr_atypical`,
+  `egfr_canonical_atypical`, the individual `egfr_l858r/del19/ins20`, and
+  `egfr_other_excl_atypical` (all derived in-script from the raw subtype flags)
 - `04-egfr_erf_*` — doubly-robust exposure-response curve
 - `05-component_*` — 15-component marginal ORs + SuSiE PIPs
 - `06-delta_*` — within-ZIP temporal vs geographic decomposition
-- `cohort_zip_counts.csv` — ZIP × patient-count (used for the manuscript Figure 1 map)
+- `cohort_zip_counts.csv` — per-ZIP counts: `n` (total), `n_egfr` (EGFR+),
+  `n_never` (never-smoker), `n_egfr_never` (used for the manuscript Figure 1 map
+  and the geographic referral/prevalence figures)
 - `manifest.tsv` — one row per analysis cell
 - `harmonized.rds` — patient-level (excluded from tarball)
 

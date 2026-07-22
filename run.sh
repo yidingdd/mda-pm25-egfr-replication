@@ -24,6 +24,10 @@
 #   consistent_n_yd_0_10/          — primary, restricted to patients with
 #                                    valid yd_0_10 window (consistent N
 #                                    across all windows)
+#   stratified_texas/              — primary, restricted to Texas (ZIP 750-799)
+#   stratified_nontexas/           — primary, restricted to non-Texas
+#   stratified_no_flagship/        — primary, EXCLUDING patients within 10 miles
+#                                    of the MD Anderson flagship (TMC, 77030)
 #
 # Final output: mda_outputs_<DATE>.tar.gz
 #   - excludes harmonized.rds, cohort RDS, and any other patient-level files
@@ -125,6 +129,20 @@ run_scenario "5_nonhouston" "$TMP_DIR/c5_nonhouston.yml" isHouston=FALSE
 # --- Run 6: Consistent-N cohort (has_yd_0_10) -------------------------------
 gen_config "$TMP_DIR/c6_consistent_n.yml" "consistent_n_yd_0_10" "" "0"
 run_scenario "6_consistent_n" "$TMP_DIR/c6_consistent_n.yml" has_yd_0_10=TRUE
+
+# --- Run 7: Stratified — Texas only -----------------------------------------
+gen_config "$TMP_DIR/c7_texas.yml" "stratified_texas" "" "0"
+run_scenario "7_texas" "$TMP_DIR/c7_texas.yml" isTexas=TRUE
+
+# --- Run 8: Stratified — non-Texas ------------------------------------------
+gen_config "$TMP_DIR/c8_nontexas.yml" "stratified_nontexas" "" "0"
+run_scenario "8_nontexas" "$TMP_DIR/c8_nontexas.yml" isTexas=FALSE
+
+# --- Run 9: Hospital-proximity exclusion ------------------------------------
+# Drop patients whose ZIP is within 10 miles of the MD Anderson flagship (TMC,
+# 77030) — the immediate-catchment / relocate-for-treatment patients.
+gen_config "$TMP_DIR/c9_no_flagship.yml" "stratified_no_flagship" "" "0"
+run_scenario "9_no_flagship" "$TMP_DIR/c9_no_flagship.yml" near_flagship=FALSE
 
 # --- Per-scenario exit-code summary -----------------------------------------
 echo ""

@@ -289,11 +289,29 @@ zip_count_summary <- function(data, cohort_id,
   }
   z <- suppressWarnings(as.integer(data[[zip_col]]))
   zip_fmt <- ifelse(is.na(z), "000NA", sprintf("%05d", z))
-  df <- data.frame(zip = zip_fmt, stringsAsFactors = FALSE)
+  # Stratified per-ZIP counts (added 2026-07 for geographic referral/selection
+  # maps): total, EGFR+, never-smoker, and their intersection. Emitted whenever
+  # the source columns exist; NA when a cohort lacks them (e.g. summary-only).
+  has_egfr <- "egfr" %in% names(data)
+  has_smk  <- "smoking" %in% names(data)
+  df <- data.frame(
+    zip       = zip_fmt,
+    egfr_pos  = if (has_egfr) as.integer(data[["egfr"]] == 1)       else NA_integer_,
+    never_pos = if (has_smk)  as.integer(data[["smoking"]] == FALSE) else NA_integer_,
+    stringsAsFactors = FALSE)
   out <- df |>
-    dplyr::count(.data$zip, name = "n") |>
+    dplyr::group_by(.data$zip) |>
+    dplyr::summarise(
+      n            = dplyr::n(),
+      n_egfr       = sum(.data$egfr_pos, na.rm = TRUE),
+      n_never      = sum(.data$never_pos, na.rm = TRUE),
+      n_egfr_never = sum(.data$egfr_pos == 1 & .data$never_pos == 1, na.rm = TRUE),
+      .groups = "drop") |>
     dplyr::mutate(cohort = as.character(cohort_id)) |>
     dplyr::arrange(.data$zip)
+  if (!has_egfr) out$n_egfr <- NA_integer_
+  if (!has_smk)  out$n_never <- NA_integer_
+  if (!has_egfr || !has_smk) out$n_egfr_never <- NA_integer_
   as.data.frame(out)
 }
 

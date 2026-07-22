@@ -13,18 +13,19 @@ can be fixed in YAML; underlying data must be present.
 | 3 | `EGFR_L858R` | 0/1 | 1 if any panel reports L858R. Multi-label. |
 | 4 | `EGFR_DEL19` | 0/1 | 1 if any panel reports an in-frame exon-19 deletion. |
 | 5 | `EGFR_INS20` | 0/1 | 1 if any panel reports an exon-20 insertion. |
-| 6 | `EGFR_OTHER` | 0/1 | 1 if EGFR+ but not L858R/del19/ins20. |
-| 7 | `KRAS` | 0/1 | 1 if any *KRAS* driver mutation reported. |
-| 8 | `AGE_AT_DIAG` | numeric | Age (years) at first NSCLC diagnosis. |
-| 9 | `SEX` | character | "Female" / "Male" (the YAML maps F/M variants). Unknown → `NA`. |
-| 10 | `RACE` | character | Self-reported, original strings|
-| 11 | `ETHNICITY` | character | Self-reported Hispanic/Latino status |
-| 12 | `EVER_SMOKER` | logical | `TRUE` if ever-smoker; `FALSE` if never-smoker; `NA` if unknown. |
-| 13 | `STAGE_BIN` | 0/1 | 1 = advanced (stage IV+); 0 = stage I–III; `NA` = unknown. |
-| 14 | `LUAD` | 0/1 | 1 = adenocarcinoma; 0 = other NSCLC histology; `NA` = unknown. |
-| 15 | `ZIP` | character | 5-digit residential ZIP at sequencing (truncate ZIP+4). |
-| 16 | `TMB` | numeric | Tumor mutational burden (mutations/Mb), earliest specimen. |
-| 17 | `YEAR_DIAG` | integer | 4-digit year of first NSCLC diagnosis. Anchors `yd_*` exposure windows. |
+| 6 | `EGFR_ATYPICAL` | 0/1 | 1 if any panel reports an atypical/uncommon sensitizing *EGFR* mutation (G719X, S768I, L861Q, E709X, L833F, H835L, L858V, atypical compounds). Multi-label — may co-occur with other subtypes. |
+| 7 | `EGFR_OTHER` | 0/1 | 1 if EGFR+ with any alteration not captured by L858R/del19/ins20/atypical. Multi-label; subtypes need **not** be mutually exclusive — the pipeline derives canonical / atypical / other-excl-atypical itself. |
+| 8 | `KRAS` | 0/1 | 1 if any *KRAS* driver mutation reported. |
+| 9 | `AGE_AT_DIAG` | numeric | Age (years) at first NSCLC diagnosis. |
+| 10 | `SEX` | character | "Female" / "Male" (the YAML maps F/M variants). Unknown → `NA`. |
+| 11 | `RACE` | character | Self-reported, original strings|
+| 12 | `ETHNICITY` | character | Self-reported Hispanic/Latino status |
+| 13 | `EVER_SMOKER` | logical | `TRUE` if ever-smoker; `FALSE` if never-smoker; `NA` if unknown. |
+| 14 | `STAGE_BIN` | 0/1 | 1 = advanced (stage IV+); 0 = stage I–III; `NA` = unknown. |
+| 15 | `LUAD` | 0/1 | 1 = adenocarcinoma; 0 = other NSCLC histology; `NA` = unknown. |
+| 16 | `ZIP` | character | 5-digit residential ZIP at sequencing (truncate ZIP+4). |
+| 17 | `TMB` | numeric | Tumor mutational burden (mutations/Mb), earliest specimen. |
+| 18 | `YEAR_DIAG` | integer | 4-digit year of first NSCLC diagnosis. Anchors `yd_*` exposure windows. |
 
 ## Optional columns
 

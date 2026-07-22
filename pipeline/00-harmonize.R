@@ -292,18 +292,28 @@ attach_geo_flags <- function(data, cohort_cfg) {
     return(data)
   }
   pfx <- suppressWarnings(as.integer(substr(data$zip, 1L, 3L)))
+  zip5 <- trimws(as.character(data$zip))
   for (f in flags) {
     nm <- f$name %||% stop("geo_flags entry missing 'name'.")
-    rng <- as.integer(f$zip_prefix_range %||%
-                      stop("geo_flags entry '", nm, "' missing zip_prefix_range."))
-    if (length(rng) != 2L || any(is.na(rng)))
-      stop("geo_flags entry '", nm, "' zip_prefix_range must be [lo, hi].")
-    data[[nm]] <- !is.na(pfx) & pfx >= rng[1L] & pfx <= rng[2L]
-    message(sprintf("  geo_flag '%s' (ZIP %d-%d): TRUE=%d, FALSE=%d, NA=%d",
-                    nm, rng[1L], rng[2L],
-                    sum(data[[nm]], na.rm = TRUE),
-                    sum(!data[[nm]], na.rm = TRUE),
-                    sum(is.na(data[[nm]]))))
+    if (!is.null(f$zip_list)) {
+      # Explicit 5-digit ZIP membership (e.g. a distance-ring exclusion set).
+      zl <- trimws(as.character(unlist(f$zip_list)))
+      data[[nm]] <- zip5 %in% zl
+      message(sprintf("  geo_flag '%s' (%d-ZIP list): TRUE=%d, FALSE=%d",
+                      nm, length(zl), sum(data[[nm]], na.rm = TRUE),
+                      sum(!data[[nm]], na.rm = TRUE)))
+    } else {
+      rng <- as.integer(f$zip_prefix_range %||%
+                        stop("geo_flags entry '", nm, "' missing zip_prefix_range or zip_list."))
+      if (length(rng) != 2L || any(is.na(rng)))
+        stop("geo_flags entry '", nm, "' zip_prefix_range must be [lo, hi].")
+      data[[nm]] <- !is.na(pfx) & pfx >= rng[1L] & pfx <= rng[2L]
+      message(sprintf("  geo_flag '%s' (ZIP %d-%d): TRUE=%d, FALSE=%d, NA=%d",
+                      nm, rng[1L], rng[2L],
+                      sum(data[[nm]], na.rm = TRUE),
+                      sum(!data[[nm]], na.rm = TRUE),
+                      sum(is.na(data[[nm]]))))
+    }
   }
   data
 }

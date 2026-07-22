@@ -12,7 +12,8 @@ covariate_schema:
     egfr_l858r:  {type: numeric, description: "EGFR L858R subtype (0/1)"}
     egfr_del19:  {type: numeric, description: "EGFR exon 19 deletion (0/1)"}
     egfr_ins20:  {type: numeric, description: "EGFR exon 20 insertion (0/1)"}
-    egfr_other:  {type: numeric, description: "Other EGFR mutation (0/1)"}
+    egfr_atypical: {type: numeric, description: "Atypical/uncommon EGFR mutation, e.g. G719X, S768I, L861Q (0/1)"}
+    egfr_other:  {type: numeric, description: "Other EGFR mutation, not L858R/del19/ins20/atypical (0/1)"}
     kras:        {type: numeric, description: "KRAS mutation (0/1)"}
     zip:         {type: character, description: "5-digit residential ZIP at sequencing"}
     age:         {type: numeric,   description: "Age (years) at first NSCLC diagnosis"}
@@ -82,6 +83,8 @@ cohort:
     mutational_burden: true
     kras: true
     isHouston: false                  # primary model: geographic flag derived but NOT in covars
+    isTexas: false                    # Texas-vs-non-Texas restriction; flag derived, NOT in covars
+    near_flagship: false              # 10-mile flagship-exclusion restriction; flag derived, NOT in covars
 
   # MDA technical / batch adjustments. Primary model has NO temporal-trend
   # adjustment by default; the YEAR_DIAG-adjusted sensitivity is generated
@@ -98,6 +101,13 @@ cohort:
   #   isHouston: 770-775 (Houston-The Woodlands-Sugar Land MSA)
   geo_flags:
     - {name: isHouston, zip_prefix_range: [770, 775]}
+    - {name: isTexas,   zip_prefix_range: [750, 799]}   # whole-state Texas catchment
+    # ZIPs whose centroid is within 10 miles (16.09 km) of the MD Anderson
+    # flagship (Texas Medical Center, 77030). Drives the hospital-proximity
+    # EXCLUSION sensitivity (stratified_no_flagship = near_flagship FALSE), which
+    # drops the immediate-catchment / relocate-for-treatment patients.
+    - name: near_flagship
+      zip_list: ["77002","77003","77004","77005","77006","77007","77008","77009","77010","77011","77012","77017","77018","77019","77020","77021","77022","77023","77024","77025","77026","77027","77029","77030","77031","77033","77035","77036","77045","77046","77047","77048","77051","77053","77054","77055","77056","77057","77061","77063","77071","77074","77075","77081","77085","77087","77092","77096","77098","77201","77401","77547"]
 
   components:
     all:   [br, ca, cu, ec, fe, k, nh4, ni, no3, oc, pb, si, so4, v, z]
@@ -154,6 +164,8 @@ cohort:
       column: "EGFR_DEL19"
     egfr_ins20:
       column: "EGFR_INS20"
+    egfr_atypical:
+      column: "EGFR_ATYPICAL"          # 0/1 atypical/uncommon EGFR mutation (G719X, S768I, L861Q, ...)
     egfr_other:
       column: "EGFR_OTHER"
     mutational_burden:
