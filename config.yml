@@ -124,11 +124,11 @@ cohort:
     - {name: yd_0_5,  anchor: YEAR_DIAG, window_start: 0, window_end: 5}
     - {name: yd_5_10, anchor: YEAR_DIAG, window_start: 5, window_end: 10}
     - {name: yd_0_10, anchor: YEAR_DIAG, window_start: 0, window_end: 10}
-    # - {name: yt_0_2,  anchor: YEAR_TEST, window_start: 0, window_end: 2}
-    # - {name: yt_2_5,  anchor: YEAR_TEST, window_start: 2, window_end: 5}
-    # - {name: yt_0_5,  anchor: YEAR_TEST, window_start: 0, window_end: 5}
-    # - {name: yt_5_10, anchor: YEAR_TEST, window_start: 5, window_end: 10}
-    # - {name: yt_0_10, anchor: YEAR_TEST, window_start: 0, window_end: 10}
+    - {name: yt_0_2,  anchor: YEAR_TEST, window_start: 0, window_end: 2}
+    - {name: yt_2_5,  anchor: YEAR_TEST, window_start: 2, window_end: 5}
+    - {name: yt_0_5,  anchor: YEAR_TEST, window_start: 0, window_end: 5}
+    - {name: yt_5_10, anchor: YEAR_TEST, window_start: 5, window_end: 10}
+    - {name: yt_0_10, anchor: YEAR_TEST, window_start: 0, window_end: 10}
 
   # Map MDA's raw column names to the standardized vocabulary above.
   variables:
